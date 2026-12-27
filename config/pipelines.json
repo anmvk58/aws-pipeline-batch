@@ -1,0 +1,15 @@
+[
+  {
+    "pipeline_id": "PIPE|CORE_T24|SALE_TRANSACTION",
+    "pipeline_name": "Luồng ETL dữ liệu từ nguồn T24, bảng SALE_TRANSACTION",
+    "env": "dev",
+    "source_system": "coret24",
+    "frequency": "DAILY",
+    "is_active": true,
+    "schedule_cron": "0 1 * * *",
+    "date_offset_days": "1",
+    "ready_check_key": "CORE_T24_SALE_TRANSACTION_READY",
+    "ready_check_secret": "dev/src/t24_mysql",
+    "ready_check_schema": "t24"
+  }
+]

@@ -1,0 +1,11 @@
+*.swp
+package-lock.json
+__pycache__
+.pytest_cache
+.egg-info
+*.egg-info
+.venv/
+venv/
+.cdk.staging/
+cdk.out/
+.env

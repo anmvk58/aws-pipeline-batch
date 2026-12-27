@@ -1,0 +1,96 @@
+[
+  {
+    "pipeline_id": "PIPE|CORE_T24|SALE_TRANSACTION",
+    "stage_key": "01_RAW",
+    "env": "dev",
+    "glue_job_name": "glue-rds-to-raw",
+    "glue_resources": {
+      "worker_type": "G.1X",
+      "number_of_workers": 2,
+      "timeout_minutes": 60
+    },
+    "source": {
+      "type": "mysql",
+      "sysName": "CoreT24",
+      "secretName": "dev/src/t24_mysql",
+      "schemaName": "t24",
+      "tableName": "sale_transactions",
+      "fetchsize": 1000,
+      "condition": {
+        "columnWhere": "transaction_time",
+        "type": "datetime"
+      }
+    },
+    "target": {
+      "type": "s3",
+      "bucket": "pipeline-data-aws-raw",
+      "tableName": "sale_transactions",
+      "format": "parquet",
+      "mode": "overwrite"
+    }
+  },
+  {
+    "pipeline_id": "PIPE|CORE_T24|SALE_TRANSACTION",
+    "stage_key": "02_STAGING",
+    "env": "dev",
+    "glue_job_name": "glue-raw-to-iceberg",
+    "glue_resources": {
+      "worker_type": "G.1X",
+      "number_of_workers": 2,
+      "timeout_minutes": 60
+    },
+    "source": {
+      "type": "s3",
+      "bucket": "pipeline-data-aws-raw",
+      "sysName": "CoreT24",
+      "tableName": "sale_transactions",
+      "format": "parquet"
+    },
+    "target": {
+      "type": "s3",
+      "bucket": "pipeline-data-aws-staging",
+      "sysName": "CoreT24",
+      "catalog": "glue_catalog",
+      "database": "staging_db",
+      "tableName": "sale_transactions",
+      "format": "iceberg",
+      "mode": "merge",
+      "mergeKeys": [
+        "id"
+      ],
+      "dedupOrderBy": "created_at DESC",
+      "partitionBy": [
+        "days(transaction_time)"
+      ]
+    }
+  },
+  {
+    "pipeline_id": "PIPE|CORE_T24|SALE_TRANSACTION",
+    "stage_key": "03_OLAP",
+    "env": "dev",
+    "glue_job_name": "glue-iceberg-to-olap",
+    "glue_resources": {
+      "worker_type": "G.1X",
+      "number_of_workers": 2,
+      "timeout_minutes": 60
+    },
+    "source": {
+      "type": "iceberg",
+      "catalog": "glue_catalog",
+      "database": "staging_db",
+      "tableName": "sale_transactions",
+      "customSql": "SELECT DATE '{business_date}' AS business_date, customer_id, MAX(customer_name) AS customer_name, COUNT(id) AS total_orders, SUM(quantity) AS total_quantity, SUM(total) AS total_spending FROM {source_table} WHERE transaction_time >= TIMESTAMP '{business_date} 00:00:00' AND transaction_time < TIMESTAMP '{next_date} 00:00:00' GROUP BY customer_id"
+    },
+    "target": {
+      "type": "postgres",
+      "secretName": "dev/olap/dwh_postgres",
+      "schemaName": "public",
+      "tableName": "mart_customer_daily_sales",
+      "mode": "upsert",
+      "primaryKeys": [
+        "business_date",
+        "customer_id"
+      ]
+    }
+  }
+]
