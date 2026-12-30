@@ -90,11 +90,13 @@ demo-pipeline-aws/
 │   ├── dispatcher/handler.py    # Lambda Dispatcher
 │   └── layers/pymysql/          # Lambda Layer pymysql (tự tạo khi deploy)
 └── scripts/
-    ├── deploy_all.ps1           # Script triển khai & seed toàn bộ hệ thống
-    ├── destroy_all.ps1          # Script xóa sạch tài nguyên AWS & Secrets
+    ├── deploy_all.ps1           # Script triển khai, seed dữ liệu & khởi tạo bảng OLAP
+    ├── destroy_all.ps1          # Script xóa sạch tài nguyên AWS, Secrets & Glue DB
     ├── seed_dynamodb.py         # Nạp config từ config/*.json lên DynamoDB
     ├── seed_rds_mysql.py        # Tạo dữ liệu mẫu trong RDS MySQL
-    └── seed_ready_flag.py       # Bật cờ READY cho ngày nghiệp vụ
+    ├── seed_ready_flag.py       # Bật cờ READY cho ngày nghiệp vụ
+    ├── init_olap_tables.py      # Tạo sẵn bảng public.mart_customer_daily_sales trên PostgreSQL
+    └── olap_dashboard.py        # Web Dashboard Light Theme (Báo cáo OLAP & Giao dịch nguồn MySQL)
 ```
 
 ---
@@ -120,11 +122,27 @@ pip install -r infra\requirements.txt
 
 ## Triển khai nhanh (Quick Start)
 
-Chạy duy nhất 1 lệnh PowerShell để tự động lấy IP máy hiện tại (mở Security Group cho RDS), cài Lambda Layer `pymysql`, deploy toàn bộ 7 CDK Stacks, nạp cấu hình DynamoDB, seed 1,000 bản ghi vào RDS MySQL và bật cờ READY cho ngày `T-1`:
+Chạy duy nhất 1 lệnh PowerShell để tự động lấy IP máy hiện tại (mở Security Group cho RDS), cài Lambda Layer `pymysql`, deploy toàn bộ 7 CDK Stacks, nạp cấu hình DynamoDB, seed 1,000 bản ghi vào RDS MySQL, bật cờ READY cho ngày `T-1` và tạo sẵn bảng tổng hợp OLAP (`public.mart_customer_daily_sales`) trên PostgreSQL:
 
 ```powershell
 .\scripts\deploy_all.ps1
 ```
+
+---
+
+## Dashboard demo & đối chiếu dữ liệu
+
+Chạy Web Dashboard Light Theme để theo dõi kết quả tổng hợp trước & sau khi chạy ETL Pipeline (tự động lấy credentials PostgreSQL & MySQL từ AWS Secrets Manager):
+
+```powershell
+python scripts\olap_dashboard.py
+```
+
+Dashboard chạy tại `http://127.0.0.1:8501` gồm 2 tab:
+- **Báo cáo OLAP (PostgreSQL)**: Hiển thị KPI, Top 10 khách hàng theo doanh thu và bảng chi tiết từ `public.mart_customer_daily_sales`. Mặc định chọn ngày `T-1` trên Datepicker, phân biệt rõ trạng thái **Chưa có dữ liệu báo cáo (`—`)** với **Có dữ liệu nhưng kết quả = 0 (`0 ₫`)**. Bấm trực tiếp vào mã `CUST-xxx` để nhảy sang tab nguồn đối chiếu.
+- **Giao dịch nguồn (MySQL)**: Truy vấn trực tiếp `t24.sale_transactions` theo ngày giao dịch và bộ lọc `Customer ID` để đối chiếu từng giao dịch gốc với kết quả tổng hợp OLAP.
+
+*(Nếu muốn xóa trắng bảng OLAP để demo lại từ đầu trước khi chạy pipeline, chạy `python scripts\init_olap_tables.py --truncate`.)*
 
 ---
 

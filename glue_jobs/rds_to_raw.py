@@ -170,6 +170,7 @@ def main() -> None:
     sc = SparkContext()
     glue_context = GlueContext(sc)
     spark = glue_context.spark_session
+    spark.conf.set("spark.sql.session.timeZone", "Asia/Ho_Chi_Minh")
     job = Job(glue_context)
     job.init(args["JOB_NAME"], args)
 

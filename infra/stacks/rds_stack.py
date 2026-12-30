@@ -95,7 +95,7 @@ class RdsStack(Stack):
         CfnOutput(
             self,
             "RdsDatabaseName",
-            value="ecommerce",
+            value=self.DATABASE,
             description="Default Database Name",
         )
         CfnOutput(
